@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>超級問答冒險</title>
+<style>
+*{box-sizing:border-box}
+:root{--gold:#ffe08a;--orange:#ffc46b;--dark:#24334a}
+body{margin:0;background:var(--dark);font-family:Arial,"Microsoft JhengHei",sans-serif;text-align:center;color:#fff;overflow-x:hidden}
+h1{color:var(--gold);margin:12px 8px;text-shadow:3px 3px #8c512b;font-size:clamp(22px,4vw,36px)}
+#info{display:flex;justify-content:center;align-items:center;gap:clamp(8px,3vw,25px);margin:8px auto;font-size:clamp(13px,2.4vw,18px);font-weight:bold;flex-wrap:wrap}
+.info-pill{background:#15243b;padding:7px 12px;border-radius:999px}
+#game{width:min(96vw,900px);height:auto;aspect-ratio:900/480;border:4px solid #fff0bc;border-radius:10px;background:#8bd8ff;display:block;margin:auto;touch-action:none}
+.toolbar{display:flex;justify-content:center;gap:8px;margin:9px auto;flex-wrap:wrap}
+.toolbar button,.controls button{border:0;border-radius:12px;background:#ffc46b;color:#49311f;font-weight:bold;cursor:pointer;box-shadow:0 4px #bd7737}
+.toolbar button{padding:9px 16px;font-size:16px}
+.controls{margin:12px auto;display:flex;justify-content:center;gap:clamp(12px,5vw,22px);user-select:none}
+.controls button{width:clamp(65px,18vw,85px);height:clamp(55px,15vw,70px);font-size:clamp(24px,7vw,32px);touch-action:none}
+.controls button:active,.toolbar button:active{transform:translateY(3px);box-shadow:0 1px #bd7737}
+.tip{color:#dceaff;font-size:clamp(12px,2.4vw,14px);margin:6px 10px 15px}
+.overlay{display:none;position:fixed;inset:0;background:#000a;z-index:10;justify-content:center;align-items:center;padding:14px}
+.panel{width:min(92vw,470px);max-height:90vh;overflow:auto;background:#fff4df;color:#573c2a;padding:clamp(18px,5vw,28px);border-radius:22px;box-shadow:0 8px 25px #0006}
+.panel h2{color:#e88735;margin:5px 0 12px;font-size:clamp(22px,5vw,30px)}
+.panel p{line-height:1.65}
+.menu-btn{display:block;width:100%;margin:10px 0;padding:13px;border:0;border-radius:12px;background:#ffd18d;color:#593c28;font-size:18px;font-weight:bold;cursor:pointer}
+.menu-btn.primary{background:#8ce0a4}
+.menu-btn:hover{filter:brightness(.96)}
+.answer{display:block;width:100%;margin:10px 0;padding:13px;border:0;border-radius:12px;background:#ffd18d;color:#593c28;font-size:clamp(15px,3.5vw,17px);cursor:pointer;text-align:left}
+.answer:disabled{opacity:.8;cursor:default}
+#result{font-weight:bold;font-size:18px;min-height:26px}
+#restart{display:none}
+@media (min-width:800px){.controls{margin-top:8px}.mobile-note{display:none}}
+@media (max-width:500px){h1{margin:8px}.info-pill{padding:6px 9px}#game{border-width:3px}.toolbar button{font-size:14px;padding:8px 12px}}
+</style>
+</head>
+<body>
+<h1>⭐ 超級問答冒險 ⭐</h1>
+<div id="info">
+ <span class="info-pill">🪙 金幣：<span id="coins">0</span></span>
+ <span class="info-pill">❤️ 生命：<span id="lives">3</span></span>
+ <span class="info-pill">📚 答題：<span id="progress">0</span>/6</span>
+</div>
+<canvas id="game" width="900" height="480"></canvas>
+<div class="toolbar">
+ <button id="pauseBtn" onclick="togglePause()">⏸ 暫停</button>
+ <button onclick="showMainMenu()">🏠 主選單</button>
+</div>
+<div class="controls">
+ <button id="left" aria-label="向左">◀</button>
+ <button id="jump" aria-label="跳躍">▲</button>
+ <button id="right" aria-label="向右">▶</button>
+</div>
+<p class="tip">電腦：方向鍵／A、D 移動，空白鍵／↑ 跳躍，ESC 暫停。手機：使用下方觸控按鈕。</p>
+
+<div id="startScreen" class="overlay" style="display:flex">
+ <div class="panel">
+  <h2>⭐ 超級問答冒險 ⭐</h2>
+  <p>踏上冒險旅程，撞擊問號磚塊回答題目！<br>答對獲得金幣，答錯會失去生命，抵達終點完成冒險。</p>
+  <button class="menu-btn primary" onclick="startGame()">▶ 開始遊戲</button>
+  <button class="menu-btn" onclick="showHowTo()">📖 遊戲玩法</button>
+ </div>
+</div>
+<div id="howScreen" class="overlay">
+ <div class="panel">
+  <h2>📖 遊戲玩法</h2>
+  <p>① 使用左右鍵移動角色。<br>② 跳起來從下方撞擊問號磚塊。<br>③ 答對題目可獲得 10 金幣。<br>④ 答錯會扣除 1 顆生命。<br>⑤ 回答完題目後繼續前進，抵達旗子即可過關！</p>
+  <button class="menu-btn primary" onclick="backToStart()">返回</button>
+ </div>
+</div>
+<div id="pauseScreen" class="overlay">
+ <div class="panel">
+  <h2>⏸ 遊戲暫停</h2>
+  <button class="menu-btn primary" onclick="resumeGame()">▶ 繼續遊戲</button>
+  <button class="menu-btn" onclick="restartGame()">🔄 重新開始</button>
+  <button class="menu-btn" onclick="showMainMenu()">🏠 返回主選單</button>
+ </div>
+</div>
+<div id="quiz" class="overlay">
+ <div class="panel">
+  <h2>❓ 磚塊問答時間！</h2>
+  <p id="question"></p>
+  <div id="answers"></div>
+  <p id="result"></p>
+</div></div>
+<div id="endScreen" class="overlay">
+ <div class="panel">
+  <h2 id="endTitle">冒險結束</h2>
+  <p id="endSummary"></p>
+  <button class="menu-btn primary" onclick="restartGame()">🔄 再玩一次</button>
+  <button class="menu-btn" onclick="showMainMenu()">🏠 返回主選單</button>
+ </div>
+</div>
+
+<script>
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+const coinsText=document.getElementById("coins"),livesText=document.getElementById("lives"),progressText=document.getElementById("progress");
+let coins=0,lives=3,progress=0,camera=0,gameOver=false,quizOpen=false,paused=true,started=false,keys={},touch={left:false,right:false},lastTime=0;
+const player={x:80,y:300,w:34,h:44,vx:0,vy:0,speed:4,jump:-12,grounded:false};
+const gravity=.55,groundY=400;
+const bricks=[{x:220,y:280,used:false},{x:400,y:220,used:false},{x:600,y:280,used:false},{x:800,y:220,used:false},{x:1050,y:280,used:false},{x:1250,y:220,used:false}];
+const questions=[
+{q:"HTML 主要用來做什麼？",a:["製作網頁結構","修圖","播放音樂","製作動畫"],correct:0},
+{q:"CSS 的主要用途是什麼？",a:["資料庫管理","設計網頁樣式","計算數學","製作影片"],correct:1},
+{q:"JavaScript 可以做什麼？",a:["只有寫文字","只能畫圖","讓網頁具有互動功能","只能儲存圖片"],correct:2},
+{q:"哪個標籤可以建立最大標題？",a:["<p>","<h1>","<img>","<br>"],correct:1},
+{q:"CSS 中改變文字顏色的屬性是？",a:["background","width","color","margin"],correct:2},
+{q:"哪個標籤可以放入圖片？",a:["<img>","<h1>","<body>","<title>"],correct:0}
+];
+function overlay(id,show){document.getElementById(id).style.display=show?"flex":"none"}
+function drawBackground(){
+ ctx.fillStyle="#8bd8ff";ctx.fillRect(0,0,900,480);
+ ctx.fillStyle="#ffe878";ctx.beginPath();ctx.arc(760-camera*.15,75,38,0,Math.PI*2);ctx.fill();
+ for(let i=0;i<7;i++){let x=((i*190-camera*.35)%1100+1100)%1100-100,y=90+(i%3)*45;ctx.fillStyle="white";ctx.beginPath();ctx.arc(x,y,24,0,Math.PI*2);ctx.arc(x+28,y-10,30,0,Math.PI*2);ctx.arc(x+55,y,23,0,Math.PI*2);ctx.fill()}
+ ctx.fillStyle="#72c98a";for(let i=0;i<8;i++){let x=i*160-(camera*.2%160);ctx.beginPath();ctx.arc(x,390,95,Math.PI,0);ctx.fill()}
+}
+function drawGround(){ctx.fillStyle="#9c5b35";ctx.fillRect(0,groundY,900,80);ctx.fillStyle="#58b957";ctx.fillRect(0,groundY,900,15);ctx.fillStyle="#70452d";for(let x=-camera%50;x<900;x+=50){ctx.fillRect(x,430,3,3);ctx.fillRect(x+20,455,3,3)}}
+function drawBricks(){bricks.forEach(b=>{let x=b.x-camera;if(x<-60||x>960)return;ctx.fillStyle=b.used?"#a9a9a9":"#e99847";ctx.fillRect(x,b.y,45,40);ctx.strokeStyle="#8a4b27";ctx.lineWidth=3;ctx.strokeRect(x,b.y,45,40);ctx.beginPath();ctx.moveTo(x,b.y+20);ctx.lineTo(x+45,b.y+20);ctx.moveTo(x+22,b.y);ctx.lineTo(x+22,b.y+20);ctx.stroke();if(!b.used){ctx.fillStyle="#fff4a6";ctx.font="bold 24px Arial";ctx.fillText("?",x+15,b.y+16)}})}
+function drawPlayer(){let x=player.x-camera;ctx.fillStyle="#453c8f";ctx.fillRect(x+4,player.y+34,12,10);ctx.fillRect(x+20,player.y+34,12,10);ctx.fillStyle="#ed5656";ctx.fillRect(x+3,player.y+12,29,24);ctx.fillStyle="#ffcf9e";ctx.fillRect(x+6,player.y,25,18);ctx.fillStyle="#d94444";ctx.fillRect(x+4,player.y-3,29,8);ctx.fillRect(x+10,player.y-10,18,9);ctx.fillStyle="#222";ctx.fillRect(x+23,player.y+5,3,4)}
+function update(){
+ if(!started||paused||gameOver||quizOpen)return;
+ player.vx=0;if(keys.ArrowLeft||keys.a||keys.A||touch.left)player.vx=-player.speed;if(keys.ArrowRight||keys.d||keys.D||touch.right)player.vx=player.speed;
+ if((keys[" "]||keys.ArrowUp||keys.w||keys.W)&&player.grounded){player.vy=player.jump;player.grounded=false}
+ player.x+=player.vx;if(player.x<0)player.x=0;
+ const previousY=player.y;player.vy+=gravity;player.y+=player.vy;player.grounded=false;
+ if(player.y+player.h>=groundY){player.y=groundY-player.h;player.vy=0;player.grounded=true}
+ bricks.forEach((b,index)=>{let horizontal=player.x+player.w>b.x&&player.x<b.x+45;let hitFromBelow=player.vy<0&&previousY>=b.y+40&&player.y<=b.y+40;if(horizontal&&hitFromBelow&&!b.used){player.y=b.y+40;player.vy=1;b.used=true;openQuiz(index)}});
+ camera=Math.max(0,player.x-250);
+ if(player.x>1430)endGame(true);
+}
+function openQuiz(index){
+ if(quizOpen||gameOver)return;
+ if(progress>=questions.length){bricks[index].used=false;return}
+ quizOpen=true;paused=true;const q=questions[progress];document.getElementById("question").textContent=q.q;const area=document.getElementById("answers");area.innerHTML="";document.getElementById("result").textContent="";
+ q.a.forEach((answer,i)=>{let btn=document.createElement("button");btn.className="answer";btn.textContent=["A. ","B. ","C. ","D. "][i]+answer;btn.onclick=()=>checkAnswer(i);area.appendChild(btn)});
+ overlay("quiz",true)
+}
+function checkAnswer(choice){
+ const q=questions[progress],result=document.getElementById("result");document.querySelectorAll(".answer").forEach(btn=>btn.disabled=true);
+ if(choice===q.correct){coins+=10;result.textContent="🎉 答對了！獲得 10 金幣！";result.style.color="#269b51"}else{lives--;result.textContent="❌ 答錯了！正確答案是："+q.a[q.correct];result.style.color="#d94d4d"}
+ progress++;updateInfo();
+ setTimeout(()=>{overlay("quiz",false);quizOpen=false;if(lives<=0){endGame(false)}else{paused=false}},1100)
+}
+function updateInfo(){coinsText.textContent=coins;livesText.textContent=lives;progressText.textContent=progress}
+function draw(){
+ drawBackground();drawGround();drawBricks();drawPlayer();
+ let flagX=1550-camera;if(flagX>-50&&flagX<950){ctx.fillStyle="#71452c";ctx.fillRect(flagX,290,8,110);ctx.fillStyle="#ffde58";ctx.beginPath();ctx.moveTo(flagX+8,290);ctx.lineTo(flagX+65,310);ctx.lineTo(flagX+8,330);ctx.fill();ctx.fillStyle="#fff";ctx.font="16px Arial";ctx.fillText("GOAL",flagX-3,275)}
+}
+function endGame(win){
+ gameOver=true;paused=true;overlay("quiz",false);overlay("pauseScreen",false);overlay("endScreen",true);
+ document.getElementById("endTitle").textContent=win?"🏆 恭喜通過冒險！":"💔 生命值用完了！";
+ document.getElementById("endSummary").innerHTML=`答題進度：${progress} / 6<br>獲得金幣：${coins}<br>剩餘生命：${lives}<br>${win?"成功抵達終點！":"再試一次，挑戰成功！"}`;
+}
+function startGame(){started=true;paused=false;gameOver=false;overlay("startScreen",false);overlay("howScreen",false);overlay("pauseScreen",false);overlay("endScreen",false)}
+function showHowTo(){overlay("startScreen",false);overlay("howScreen",true)}
+function backToStart(){overlay("howScreen",false);overlay("startScreen",true)}
+function togglePause(){if(!started||gameOver||quizOpen)return;if(paused)resumeGame();else{paused=true;overlay("pauseScreen",true)}}
+function resumeGame(){paused=false;overlay("pauseScreen",false)}
+function showMainMenu(){paused=true;started=false;overlay("pauseScreen",false);overlay("quiz",false);overlay("endScreen",false);overlay("howScreen",false);overlay("startScreen",true)}
+function restartGame(){coins=0;lives=3;progress=0;camera=0;gameOver=false;quizOpen=false;paused=false;started=true;player.x=80;player.y=300;player.vx=0;player.vy=0;player.grounded=false;bricks.forEach(b=>b.used=false);updateInfo();overlay("quiz",false);overlay("pauseScreen",false);overlay("endScreen",false);overlay("startScreen",false)}
+function loop(){update();draw();requestAnimationFrame(loop)}
+window.addEventListener("keydown",e=>{if([" ","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))e.preventDefault();keys[e.key]=true;if(e.key==="Escape"&&started&&!quizOpen&&!gameOver)togglePause()});
+window.addEventListener("keyup",e=>keys[e.key]=false);
+function holdButton(id,action){const btn=document.getElementById(id);btn.addEventListener("pointerdown",e=>{e.preventDefault();btn.setPointerCapture?.(e.pointerId);touch[action]=true;if(action==="jump"&&player.grounded&&started&&!paused&&!quizOpen&&!gameOver){player.vy=player.jump;player.grounded=false}});["pointerup","pointerleave","pointercancel","lostpointercapture"].forEach(ev=>btn.addEventListener(ev,()=>{if(action!=="jump")touch[action]=false}))}
+holdButton("left","left");holdButton("right","right");holdButton("jump","jump");
+updateInfo();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
