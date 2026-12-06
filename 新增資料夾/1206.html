@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>超級問答冒險</title>
+<style>
+*{box-sizing:border-box}
+:root{--gold:#ffe08a;--orange:#ffc46b;--dark:#24334a}
+body{margin:0;background:var(--dark);font-family:Arial,"Microsoft JhengHei",sans-serif;text-align:center;color:#fff;overflow-x:hidden}
+h1{color:var(--gold);margin:12px 8px;text-shadow:3px 3px #8c512b;font-size:clamp(22px,4vw,36px)}
+#info{display:flex;justify-content:center;align-items:center;gap:clamp(8px,3vw,25px);margin:8px auto;font-size:clamp(13px,2.4vw,18px);font-weight:bold;flex-wrap:wrap}
+.info-pill{background:#15243b;padding:7px 12px;border-radius:999px}
+#game{width:min(96vw,900px);height:auto;aspect-ratio:900/480;border:4px solid #fff0bc;border-radius:10px;background:#8bd8ff;display:block;margin:auto;touch-action:none}
+.toolbar{display:flex;justify-content:center;gap:8px;margin:9px auto;flex-wrap:wrap}
+.toolbar button,.controls button{border:0;border-radius:12px;background:#ffc46b;color:#49311f;font-weight:bold;cursor:pointer;box-shadow:0 4px #bd7737}
+.toolbar button{padding:9px 16px;font-size:16px}
+.controls{margin:12px auto;display:flex;justify-content:center;gap:clamp(12px,5vw,22px);user-select:none}
+.controls button{width:clamp(65px,18vw,85px);height:clamp(55px,15vw,70px);font-size:clamp(24px,7vw,32px);touch-action:none}
+.controls button:active,.toolbar button:active{transform:translateY(3px);box-shadow:0 1px #bd7737}
+.tip{color:#dceaff;font-size:clamp(12px,2.4vw,14px);margin:6px 10px 15px}
+.overlay{display:none;position:fixed;inset:0;background:#000a;z-index:10;justify-content:center;align-items:center;padding:14px}
+.panel{width:min(94vw,720px);max-height:92vh;overflow:auto;background:#fff4df;color:#573c2a;padding:clamp(18px,5vw,28px);border-radius:22px;box-shadow:0 8px 25px #0006}
+.panel h2{color:#e88735;margin:5px 0 12px;font-size:clamp(22px,5vw,30px)}
+.panel p{line-height:1.65}
+.menu-btn{display:block;width:100%;margin:10px 0;padding:13px;border:0;border-radius:12px;background:#ffd18d;color:#593c28;font-size:18px;font-weight:bold;cursor:pointer}
+.menu-btn.primary{background:#8ce0a4}
+.menu-btn:hover{filter:brightness(.96)}
+.answer{display:block;width:100%;margin:10px 0;padding:13px;border:0;border-radius:12px;background:#ffd18d;color:#593c28;font-size:clamp(15px,3.5vw,17px);cursor:pointer;text-align:left;font-weight:bold}
+.answer:hover:not(:disabled){background:#ffc266}
+.answer:disabled{opacity:.85;cursor:default}
+#result{font-weight:bold;font-size:18px;min-height:26px;margin:10px 0}
+.explanation{margin:12px 0;padding:14px 16px;background:#fff;border:2px solid #f2bd8b;border-radius:14px;color:#493525;text-align:left;font-size:clamp(14px,2.5vw,17px);line-height:1.8;white-space:pre-line}
+.explanation strong{color:#b65b25}
+#question{text-align:left;font-weight:bold;line-height:1.7;font-size:clamp(16px,2.7vw,19px)}
+#answers{margin-top:12px}
+@media (min-width:800px){.controls{margin-top:8px}}
+@media (max-width:500px){h1{margin:8px}.info-pill{padding:6px 9px}#game{border-width:3px}.toolbar button{font-size:14px;padding:8px 12px}}
+</style>
+</head>
+<body>
+<h1>⭐ 超級問答冒險 ⭐</h1>
+<div id="info">
+ <span class="info-pill">🪙 金幣：<span id="coins">0</span></span>
+ <span class="info-pill">❤️ 生命：<span id="lives">3</span></span>
+ <span class="info-pill">📚 答題：<span id="progress">0</span>/15</span>
+</div>
+<canvas id="game" width="900" height="480"></canvas>
+<div class="toolbar">
+ <button id="pauseBtn" onclick="togglePause()">⏸ 暫停</button>
+ <button id="musicBtn" onclick="toggleMusic()">🎵 音樂：開</button>
+ <button onclick="showMainMenu()">🏠 主選單</button>
+</div>
+<div class="controls">
+ <button id="left" aria-label="向左">◀</button>
+ <button id="jump" aria-label="跳躍">▲</button>
+ <button id="right" aria-label="向右">▶</button>
+</div>
+<p class="tip">電腦：方向鍵／A、D 移動，空白鍵／↑／W 跳躍，ESC 暫停。手機：使用下方觸控按鈕。</p>
+
+<div id="startScreen" class="overlay" style="display:flex">
+ <div class="panel">
+  <h2>⭐ 超級問答冒險 ⭐</h2>
+  <p>踏上冒險旅程，撞擊問號磚塊回答題目！<br>答對獲得金幣，答錯會失去生命，抵達終點完成冒險。</p>
+  <button class="menu-btn primary" onclick="startGame()">▶ 開始遊戲</button>
+  <button class="menu-btn" onclick="showHowTo()">📖 遊戲玩法</button>
+ </div>
+</div>
+<div id="howScreen" class="overlay">
+ <div class="panel">
+  <h2>📖 遊戲玩法</h2>
+  <p>① 使用左右鍵移動角色。<br>② 跳起來從下方撞擊問號磚塊。<br>③ 答對題目可獲得 10 金幣。<br>④ 答錯會扣除 1 顆生命。<br>⑤ 完成 15 道題目後繼續前進，抵達旗子即可過關！</p>
+  <button class="menu-btn primary" onclick="backToStart()">返回</button>
+ </div>
+</div>
+<div id="pauseScreen" class="overlay">
+ <div class="panel">
+  <h2>⏸ 遊戲暫停</h2>
+  <button class="menu-btn primary" onclick="resumeGame()">▶ 繼續遊戲</button>
+  <button class="menu-btn" onclick="restartGame()">🔄 重新開始</button>
+  <button class="menu-btn" onclick="showMainMenu()">🏠 返回主選單</button>
+ </div>
+</div>
+<div id="quiz" class="overlay">
+ <div class="panel">
+  <h2>❓ 磚塊問答時間！</h2>
+  <p id="question"></p>
+  <div id="answers"></div>
+  <p id="result"></p>
+  <div id="explanation" class="explanation" style="display:none"></div>
+  <button id="nextAnswer" class="menu-btn primary" style="display:none" onclick="continueAfterAnswer()">看完解析，繼續冒險</button>
+</div></div>
+<div id="endScreen" class="overlay">
+ <div class="panel">
+  <h2 id="endTitle">冒險結束</h2>
+  <p id="endSummary"></p>
+  <button class="menu-btn primary" onclick="restartGame()">🔄 再玩一次</button>
+  <button class="menu-btn" onclick="showMainMenu()">🏠 返回主選單</button>
+ </div>
+</div>
+
+<script>
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+const coinsText=document.getElementById("coins"),livesText=document.getElementById("lives"),progressText=document.getElementById("progress");
+let coins=0,lives=3,progress=0,camera=0,gameOver=false,quizOpen=false,paused=true,started=false,keys={},touch={left:false,right:false},animTick=0,currentBrickIndex=-1,particles=[];
+const player={x:80,y:300,w:34,h:44,vx:0,vy:0,speed:4.2,jump:-13.2,grounded:false,facing:1};
+const gravity=0.58,groundY=407,goalX=4850,brickSize=44;
+
+const brickLayout=[
+ {x:320,y:280},{x:620,y:230},{x:920,y:280},
+ {x:1220,y:230},{x:1520,y:280},{x:1820,y:230},
+ {x:2120,y:280},{x:2420,y:230},{x:2720,y:280},
+ {x:3020,y:230},{x:3320,y:280},{x:3620,y:230},
+ {x:3920,y:280},{x:4220,y:230},{x:4520,y:280}
+];
+let bricks=[];
+
+const questions=[
+{q:"傑克森今天在醫院做大腸鏡檢前，護理師給予口服 Bisacodyl（Dulcolax），請問此藥物屬於哪一類瀉劑？",a:["容積性瀉劑，藉由吸水膨脹增加糞便體積","刺激性瀉劑，直接刺激腸道壁神經叢","潤滑性瀉劑，包覆糞便避免水分被吸收","鹽類瀉劑，利用滲透壓將水分滯留在小腸"],correct:1},
+{q:"慢性腎臟病患者便秘時，醫師可能避免使用哪一種容易造成電解質蓄積的瀉劑？",a:["Mineral oil","Lactulose","硫酸鎂","Methylcellulose"],correct:2},
+{q:"關於鴉片類衍生劑 Loperamide 的作用，下列何者正確？",a:["增加腸胃道蠕動，加速排便","減緩腸胃蠕動，減少排便量","刺激胃酸分泌，促進消化","阻斷氯離子通道，減少腸道液體分泌"],correct:1},
+{q:"麥可搭船時感到噁心想吐，最可能用來預防動暈症相關噁心、嘔吐的藥物是？",a:["Scopolamine","Ondansetron","Granisetron","Ursodeoxycholic acid"],correct:0},
+{q:"關於 Metoclopramide 的敘述，下列何者正確？",a:["兒童使用較成人容易產生錐體外徑症候群（EPS）","成人使用較兒童容易產生錐體外徑症候群（EPS）","容易激發 dopamine 接受器","僅用於預防化療後噁心、嘔吐，不適用於放射線治療"],correct:0},
+{q:"哪一種藥物會改變腸胃道內氣泡的表面張力，使氣泡結合在一起，幫助氣體排出？",a:["Ondansetron","Simethicone","Scopolamine","Lubiprostone"],correct:1},
+{q:"服用 Lactulose 後，除了瀉劑作用之外，血中哪一種物質的濃度也可能下降？",a:["膽固醇","血糖","氨（Ammonia）","鈣離子"],correct:2},
+{q:"下列哪些藥物屬於刺激性瀉劑？① Bisacodyl ② Castor oil ③ Sennoside ④ Methylcellulose ⑤ Mineral oil",a:["①②③","①③⑤","②③④","②④⑤"],correct:0},
+{q:"下列哪些藥物屬於止吐劑中的多巴胺拮抗劑？① Metoclopramide ② Domperidone ③ Haloperidol ④ Ondansetron ⑤ Scopolamine",a:["①②⑤","②④⑤","①②③","②③④"],correct:2},
+{q:"下列藥物中有幾項屬於 5-HT3 拮抗劑？① Ondansetron ② Granisetron ③ Tropisetron ④ Methylcellulose ⑤ Metoclopramide",a:["1 項","2 項","3 項","4 項"],correct:2},
+{q:"下列哪些藥物屬於其他消化道用藥中的腸胃道刺激劑（Prokinetics）？① Metoclopramide ② Domperidone ③ Mosapride ④ Simethicone ⑤ Ursodeoxycholic acid",a:["1 項","2 項","3 項","4 項"],correct:2},
+{q:"肝硬化患者血中氨濃度過高，使用 Lactulose 時，下列有關其作用機轉的敘述何者錯誤？",a:["Lactulose 是一種半合成雙醣製劑","口服後會在大腸被細菌分解為乳酸及醋酸","可維持腸道酸性環境，抑制腸道細菌製造氨","主要藉由刺激腸道壁神經叢，直接引起腸道反射及蠕動"],correct:3},
+{q:"患者出現急性腹痛，可能患有盲腸炎或憩室炎，此時有關瀉劑使用何者正確？",a:["立即使用刺激性瀉劑，幫助排空腸道","使用鹽類瀉劑，增加腸道水分","應避免使用瀉劑，以免增加腸道破裂等風險","所有種類的瀉劑都可以使用，只要減少劑量"],correct:2},
+{q:"下列有關 Metoclopramide 與 Domperidone 的敘述，何者正確？",a:["兩者皆屬於 5-HT3 拮抗劑","Metoclopramide 阻斷 dopamine 接受器，可能產生 EPS；Domperidone 不易通過血腦障壁，因此較少產生 EPS","Metoclopramide 降低腸胃道蠕動，而 Domperidone 增加腸胃道蠕動","兩者皆屬於抗膽鹼性止吐劑"],correct:1},
+{q:"請問下列有關消化系統藥物的敘述何者錯誤？",a:["Mineral oil 頻繁使用可能干擾脂溶性維生素 A、D、E、K 的吸收","Scopolamine 可預防動暈症，副作用可能包含口乾及尿液滯留","Ondansetron 不會阻斷 dopamine 接受器，因此較少有 EPS 副作用","Diphenoxylate 可用於潰瘍性結腸炎及青光眼患者，以減緩腸胃道蠕動"],correct:3}
+];
+
+const explanations=[
+"正確答案是 B：Bisacodyl（Dulcolax）屬於刺激性瀉劑，會直接刺激腸道壁神經叢，促進腸道蠕動，幫助排便。\n其他選項：A Methylcellulose 才是容積性瀉劑；C Mineral oil 是潤滑性瀉劑；D 硫酸鎂、氫氧化鎂等屬於鹽類瀉劑；Lactulose 則是滲透性瀉劑。\n記憶重點：刺激性＝Bisacodyl、Castor oil、Sennoside。",
+"正確答案是 C：硫酸鎂含有鎂離子，主要需經腎臟排出。慢性腎臟病患者腎功能下降時，鎂離子可能排除不良而蓄積，因此醫師通常會避免或特別謹慎使用含鎂鹽類瀉劑。\n其他選項：A Mineral oil 是潤滑性瀉劑；B Lactulose 是滲透性瀉劑；D Methylcellulose 是容積性瀉劑。\n記憶重點：腎功能不好，要特別留意含鎂瀉劑。",
+"正確答案是 B：Loperamide 是鴉片類衍生止瀉劑，作用於腸道的鴉片受體，使腸胃道蠕動減慢、腸內容物通過時間延長，進而減少排便次數與排便量。\n其他選項：A 與藥物作用相反；C 不是它的主要作用；D 阻斷氯離子通道並非 Loperamide 的主要止瀉機轉。\n記憶重點：Loperamide＝減慢蠕動＝止瀉。",
+"正確答案是 A：Scopolamine 是抗膽鹼性藥物，可阻斷乙醯膽鹼（Acetylcholine）的作用，常用於預防動暈症造成的噁心、嘔吐，通常需在搭乘交通工具前依醫囑使用。\n其他選項：B Ondansetron、C Granisetron 是 5-HT3 拮抗劑，常用於化療或術後噁心嘔吐；D Ursodeoxycholic acid 是利膽藥，可用於特定膽結石。\n記憶重點：暈車、暈船預防常想到 Scopolamine。",
+"正確答案是 A：Metoclopramide 具有多巴胺 D2 受體拮抗作用，也能促進上消化道蠕動。兒童使用時較容易出現錐體外徑症候群（EPS），例如不自主動作或肌肉異常反應，因此須依醫囑使用並留意副作用。\n其他選項：B 將兒童與成人的風險關係說反；C 應是阻斷 dopamine 受體，不是激發；D 此藥也可用於放射線治療相關噁心嘔吐，不限於化療。\n記憶重點：Metoclopramide＝D2 拮抗劑；注意 EPS。",
+"正確答案是 B：Simethicone 是消脹劑，可降低腸胃道氣泡的表面張力，使小氣泡較容易合併成較大的氣泡，方便氣體排出，緩解脹氣不適。\n其他選項：A Ondansetron 是 5-HT3 拮抗止吐劑；C Scopolamine 是抗膽鹼性止吐藥；D Lubiprostone 可活化腸道上皮細胞的氯離子通道，增加腸腔液體，幫助排便。\n記憶重點：Simethicone＝消脹、幫助氣體排出。",
+"正確答案是 C：Lactulose 是滲透性瀉劑，也可用於肝性腦病變。它在大腸被細菌分解後使腸道環境酸化，讓氨（NH3）轉成較不易被吸收的銨離子（NH4+），並藉由排便增加氨的排出，因此可降低血中氨濃度。\n其他選項：膽固醇、血糖及鈣離子都不是此題所指 Lactulose 的主要降低目標。\n記憶重點：Lactulose＝降低血氨，常用於肝性腦病變。",
